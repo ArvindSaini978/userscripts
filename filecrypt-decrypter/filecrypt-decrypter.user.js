@@ -2,7 +2,7 @@
 // @name         Filecrypt Instant Decrypter, Bypass & Auto-Resolver (CNL + High Speed)
 // @namespace    https://github.com/ArvindSaini978/userscripts/
 // @description  Instantly bypasses, decrypts, and resolves Filecrypt containers. Features AES Click'n'Load decryption, multi-worker queues, auto-retry for dead/slow links, and 1-click batch copy.
-// @version      2.4.0
+// @version      2.5.0
 // @author       ArvindSaini978
 // @license      MIT
 // @homepageURL  https://github.com/ArvindSaini978/userscripts
@@ -283,6 +283,26 @@
             transition: all 0.2s ease;
         }
 
+        /* High-Visibility Announcement Button (Matches Extension Update Pill) */
+        #fc-announcement-btn {
+            height: 36px !important;
+            padding: 0 12px !important;
+            background: rgba(245, 158, 11, 0.15) !important;
+            color: #fbbf24 !important;
+            border: 1px solid #f59e0b !important;
+            cursor: pointer !important;
+            font-size: 11.5px !important;
+            font-weight: 700 !important;
+            gap: 5px !important;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.2) !important;
+        }
+        #fc-announcement-btn:hover {
+            background: rgba(245, 158, 11, 0.28) !important;
+            color: #fde68a !important;
+            border-color: #fbbf24 !important;
+            box-shadow: 0 0 16px rgba(245, 158, 11, 0.35) !important;
+        }
+
         #fc-native-toolbar {
             position: sticky !important;
             top: 0 !important;
@@ -356,6 +376,178 @@
             filter: none !important;
             transform: none !important;
             box-shadow: none !important;
+        }
+
+        /* Announcement Modal Dialog */
+        #fc-announcement-overlay {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 2147483647 !important;
+            background: rgba(2, 6, 23, 0.78) !important;
+            backdrop-filter: blur(6px) !important;
+            -webkit-backdrop-filter: blur(6px) !important;
+            display: none !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: 16px !important;
+            box-sizing: border-box !important;
+            font-family: system-ui, -apple-system, sans-serif !important;
+        }
+        #fc-announcement-overlay.open {
+            display: flex !important;
+        }
+        .fc-modal-card {
+            display: flex !important;
+            flex-direction: column !important;
+            width: 540px !important;
+            max-width: 100% !important;
+            max-height: calc(100vh - 32px) !important;
+            overflow: hidden !important;
+            background: #0f172a !important;
+            border: 1px solid rgba(245, 158, 11, 0.35) !important;
+            border-radius: 12px !important;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8) !important;
+            color: #e2e8f0 !important;
+            text-align: left !important;
+            box-sizing: border-box !important;
+        }
+        .fc-modal-header {
+            flex-shrink: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 12px !important;
+            padding: 14px 18px !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+            background: rgba(245, 158, 11, 0.08) !important;
+        }
+        .fc-modal-title {
+            margin: 0 !important;
+            font-size: 15px !important;
+            font-weight: 700 !important;
+            color: #fbbf24 !important;
+            letter-spacing: 0.2px !important;
+        }
+        .fc-modal-close {
+            background: rgba(255, 255, 255, 0.06) !important;
+            border: 1px solid rgba(255, 255, 255, 0.12) !important;
+            border-radius: 6px !important;
+            color: #94a3b8 !important;
+            width: 28px !important;
+            height: 28px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            font-size: 14px !important;
+            font-weight: 700 !important;
+            cursor: pointer !important;
+            padding: 0 !important;
+            flex-shrink: 0 !important;
+            transition: all 0.15s ease !important;
+        }
+        .fc-modal-close:hover {
+            background: rgba(255, 255, 255, 0.15) !important;
+            color: #ffffff !important;
+        }
+        .fc-modal-body {
+            flex: 1 1 auto !important;
+            overflow-y: auto !important;
+            overscroll-behavior: contain !important;
+            padding: 16px 18px 18px 18px !important;
+            font-size: 13px !important;
+            line-height: 1.5 !important;
+            color: #cbd5e1 !important;
+            scrollbar-width: thin !important;
+            scrollbar-color: #475569 transparent !important;
+        }
+        .fc-modal-body::-webkit-scrollbar {
+            width: 6px !important;
+        }
+        .fc-modal-body::-webkit-scrollbar-track {
+            background: transparent !important;
+        }
+        .fc-modal-body::-webkit-scrollbar-thumb {
+            background: #475569 !important;
+            border-radius: 999px !important;
+        }
+        .fc-modal-body::-webkit-scrollbar-thumb:hover {
+            background: #64748b !important;
+        }
+        .fc-modal-body p {
+            margin: 0 0 10px 0 !important;
+            color: #cbd5e1 !important;
+        }
+        .fc-modal-example-url {
+            display: inline-block !important;
+            margin-top: 6px !important;
+            padding: 4px 8px !important;
+            background: rgba(15, 23, 42, 0.9) !important;
+            border: 1px solid rgba(56, 189, 248, 0.3) !important;
+            border-radius: 5px !important;
+            color: #38bdf8 !important;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+            font-size: 12px !important;
+            text-decoration: none !important;
+            word-break: break-all !important;
+            user-select: all !important;
+        }
+        .fc-modal-example-url:hover {
+            color: #7dd3fc !important;
+            border-color: #38bdf8 !important;
+            text-decoration: underline !important;
+        }
+        .fc-modal-subhead {
+            margin: 12px 0 6px 0 !important;
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            color: #f8fafc !important;
+        }
+        .fc-modal-list {
+            margin: 0 0 12px 0 !important;
+            padding-left: 18px !important;
+            color: #cbd5e1 !important;
+        }
+        .fc-modal-list li {
+            margin-bottom: 5px !important;
+            color: #cbd5e1 !important;
+        }
+        .fc-modal-list strong {
+            color: #f8fafc !important;
+        }
+        .fc-modal-cta {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 100% !important;
+            height: 38px !important;
+            margin: 12px 0 !important;
+            padding: 0 16px !important;
+            background: linear-gradient(135deg, #f59e0b, #d97706) !important;
+            color: #0b0f17 !important;
+            border: 1px solid #fbbf24 !important;
+            border-radius: 8px !important;
+            font-size: 13px !important;
+            font-weight: 800 !important;
+            text-decoration: none !important;
+            box-sizing: border-box !important;
+            box-shadow: 0 4px 14px rgba(245, 158, 11, 0.28) !important;
+        }
+        .fc-modal-cta:hover {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b) !important;
+            color: #0b0f17 !important;
+        }
+        .fc-modal-warning {
+            padding: 9px 12px !important;
+            background: rgba(239, 68, 68, 0.1) !important;
+            border: 1px solid rgba(239, 68, 68, 0.35) !important;
+            border-left: 4px solid #ef4444 !important;
+            border-radius: 6px !important;
+            font-size: 12px !important;
+            line-height: 1.45 !important;
+            color: #fecaca !important;
+        }
+        .fc-modal-warning strong {
+            color: #fca5a5 !important;
         }
     `;
     document.head.appendChild(style);
@@ -533,9 +725,10 @@
         toolbar.id = 'fc-native-toolbar';
 
         toolbar.innerHTML = `
-            <!-- Left Side: Status & Retry Failed Button (Always Visible) -->
+            <!-- Left Side: Status, Announcement & Retry Failed Button -->
             <div id="fc-left-controls" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                 <span id="fc-mode-badge" class="fc-status-pill">Detecting Mode...</span>
+                <button id="fc-announcement-btn" type="button" class="fc-btn-base">📢 Announcement</button>
                 <button id="fc-retry-all-btn" type="button" class="fc-btn-base">↻ Retry Failed (0)</button>
             </div>
 
@@ -553,6 +746,64 @@
             </div>
         `;
         targetTable.parentNode.insertBefore(toolbar, targetTable);
+
+        // Announcement Modal Dialog (Appended to body to stay centered over viewport)
+        const modalOverlay = document.createElement('div');
+        modalOverlay.id = 'fc-announcement-overlay';
+        modalOverlay.setAttribute('role', 'dialog');
+        modalOverlay.setAttribute('aria-modal', 'true');
+        modalOverlay.setAttribute('aria-labelledby', 'fc-modal-title');
+        modalOverlay.innerHTML = `
+            <div class="fc-modal-card">
+                <div class="fc-modal-header">
+                    <h3 id="fc-modal-title" class="fc-modal-title">⚠️ Script Limited — Extension Fix</h3>
+                    <button id="fc-modal-close-btn" type="button" class="fc-modal-close" title="Close">✕</button>
+                </div>
+                <div class="fc-modal-body">
+                    <p>
+                        This userscript only works on pages where a <strong>Click'n'Load (CNL)</strong> button is available. If a container does not have CNL—like the example below—manual decryption here will fail:
+                        <br>
+                        <a class="fc-modal-example-url" href="https://filecrypt.cc/Container/1BCF04A693.html">https://filecrypt.cc/Container/1BCF04A693.html</a>
+                    </p>
+
+                    <div class="fc-modal-subhead">Why switch to the Filecrypt Decryptor Extension?</div>
+                    <ul class="fc-modal-list">
+                        <li><strong>Works on Every Container:</strong> Uses native browser network APIs to resolve links invisibly in the background (1x–4x parallel speed) without opening extra tabs.</li>
+                        <li><strong>Built-in Ad &amp; Popup Shield:</strong> Automatically blocks popups, ad scripts, and fake download buttons on both captcha and container pages.</li>
+                        <li><strong>Hybrid CNL + Manual Engine:</strong> Instant AES-128 CNL when available, with seamless manual fallback when it is not.</li>
+                        <li><strong>Extra Controls:</strong> Skip offline links, auto-copy on finish, click-and-hold force re-decrypt, and built-in GitHub update alerts.</li>
+                    </ul>
+
+                    <p>If you like this script and want a solution that works on every Filecrypt page, please switch to our browser extension.</p>
+
+                    <a class="fc-btn-base fc-modal-cta" href="https://github.com/ArvindSaini978/Filecrypt-Decryptor/blob/master/browser-extension/README.md">
+                        Download Extension &amp; Setup Guide →
+                    </a>
+
+                    <div class="fc-modal-warning">
+                        <strong>⚠️ Important:</strong> Please <strong>disable or remove this userscript</strong> after installing the extension. Running both at the same time will cause them to conflict on Filecrypt pages.
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modalOverlay);
+
+        const announcementBtn = document.getElementById('fc-announcement-btn');
+        const modalCloseBtn = document.getElementById('fc-modal-close-btn');
+
+        const openAnnouncementModal = () => modalOverlay.classList.add('open');
+        const closeAnnouncementModal = () => modalOverlay.classList.remove('open');
+
+        announcementBtn.addEventListener('click', openAnnouncementModal);
+        modalCloseBtn.addEventListener('click', closeAnnouncementModal);
+        modalOverlay.addEventListener('click', (e) => {
+            if (e.target === modalOverlay) closeAnnouncementModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modalOverlay.classList.contains('open')) {
+                closeAnnouncementModal();
+            }
+        });
 
         const modeBadge = document.getElementById('fc-mode-badge');
         const retryAllBtn = document.getElementById('fc-retry-all-btn');
