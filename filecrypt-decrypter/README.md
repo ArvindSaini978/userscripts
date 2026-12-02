@@ -5,12 +5,15 @@ A high-speed, automated link decrypter for Filecrypt containers. Built with nati
 
 ---
 
-
-> ### ⚠️ Current Status & Known Issues
+> ### ⚠️ Script Limited — New Browser Extension Available
 >
-> Filecrypt recently updated their captcha and bot protection, which has broken this script's manual link resolver. 
+> Filecrypt's updated bot protection has broken manual link decryption for userscripts. Currently, **Instant Decryption** still works when a **Click'n'Load (CNL)** button is present on the page, but containers without CNL (such as `https://filecrypt.cc/Container/1BCF04A693.html`) will fail to resolve here.
 >
->Currently, **Instant Decryption** will still work perfectly if Click'n'Load (CNL) data is present on the page. However, if CNL is missing and the script attempts to manually decrypt the hosts, it will fail. I am aware of this issue, but I will not have the time to investigate a bypass or push a fix for a while.
+> To fix this properly, I built a dedicated **Filecrypt Decryptor Browser Extension** that works on every Filecrypt page using native browser network APIs (invisible `1x–4x` parallel resolution, built-in ad & popup shield, hybrid CNL + manual fallback, offline-link skipping, auto-copy, and built-in GitHub update alerts).
+>
+> 👉 **[Download the Browser Extension & Setup Guide](https://github.com/ArvindSaini978/Filecrypt-Decryptor/blob/master/browser-extension/README.md)**
+>
+> **Important:** Please **disable or remove this userscript** after installing the extension—running both at the same time will cause them to conflict on Filecrypt pages.
 
 ---
 
