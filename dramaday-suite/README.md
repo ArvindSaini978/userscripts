@@ -4,6 +4,8 @@
 
 A lightweight, zero-wait automation suite designed for **DramaDay.me** and major URL shorteners. It automatically decodes embedded download links directly on the page, bypasses multi-step countdown shortlinks, neutralizes clickjacking popunder overlays, and auto-submits Cloudflare Turnstile verification challenges.
 
+> ⚠️ **Important Usage Note:** When opening non-decoded shortlinks (`cuty.io`, `cuttty.com`, `exe.io`, or `exeygo.com`), please process only **1 shortlink at a time** and wait for it to reach the destination before opening the next one to avoid server-side session reset loops. *(Direct links marked with `✓` have no limit and can be opened freely.)*
+
 ---
 
 ### Features
