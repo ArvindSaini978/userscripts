@@ -4,6 +4,10 @@
 
 A precision-timed automated bypass for `cuty.io` and `cuttty.com`. It safely navigates backend anti-bot thresholds and custom JavaScript events while keeping your clicks safe from hidden ad overlays.
 
+> ⚠️ **Important Usage Note:** Please process or open only **1 link at a time** and wait for it to reach the final destination before opening the next one. Because Cuty validates every step against a single shared server session, opening multiple `cuty.io` or `cuttty.com` tabs simultaneously will cause session conflicts and force your tabs into a reset loop.
+
+---
+
 ---
 
 ### Features
