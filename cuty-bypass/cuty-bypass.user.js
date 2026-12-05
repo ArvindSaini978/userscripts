@@ -1,12 +1,14 @@
 // ==UserScript==
 // @name         Cuty.io & Cuttty Bypass — Fast, Anti-Ad & Auto Countdown
 // @namespace    https://github.com/ArvindSaini978/userscripts/
-// @version      1.2.0
+// @version      1.3.0
 // @description  Fast, safe automated bypass for cuty.io and cuttty.com shortlinks. Neutralizes clickjack ad overlays, accelerates the countdown timer safely, auto-submits Cloudflare Turnstile with manual fallback alerts, and updates tab titles with real-time progress.
 // @author       ArvindSaini978
 // @license      MIT
 // @homepageURL  https://github.com/ArvindSaini978/userscripts
 // @supportURL   https://github.com/ArvindSaini978/userscripts/issues
+// @updateURL    https://raw.githubusercontent.com/ArvindSaini978/userscripts/main/cuty-bypass/cuty-bypass.user.js
+// @downloadURL  https://raw.githubusercontent.com/ArvindSaini978/userscripts/main/cuty-bypass/cuty-bypass.user.js
 // @match        *://*.cuty.io/*
 // @match        *://*.cuttty.com/*
 // @run-at       document-start
@@ -42,7 +44,16 @@
 
     if (window.top !== window.self) return;
 
-    // --- 1. SCRIPT KILLER (Neutralizes popunder & tracking ad networks) ---
+    // --- CONFIG (Easy to tune if server timing changes) ---
+    const CONFIG = {
+        TIMER_TICK_MS: 750,          // ~6.0s for an 8s countdown (fastest safe speed before server rejects)
+        STEP3_SETTLE_MS: 150,        // Brief safety buffer after Step 3 button unlocks
+        RETRY_COOLDOWN_MS: 1600,     // Retry interval if a click gets swallowed during JS init
+        MAX_CLICK_ATTEMPTS: 5,       // Stop retrying after N attempts to avoid infinite loops
+        TURNSTILE_ALERT_MS: 7500     // Prompt user if Turnstile stalls (e.g., in background tab)
+    };
+
+    // --- 1. SCRIPT KILLER (Neutralizes popunder & tracking ad networks safely) ---
     const AD_DOMAINS = [
         'vaudona.com',
         'wingsmob.com',
@@ -52,42 +63,44 @@
         'abscloud.org',
         'doubleclick.net'
     ];
+    const isBlockedAdUrl = (url) => AD_DOMAINS.some(d => String(url || '').includes(d));
     const originalCreateElement = document.createElement;
+    const nativeScriptSrcDesc = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'src');
 
     document.createElement = function(tagName, options) {
         const el = originalCreateElement.call(document, tagName, options);
         if (tagName && tagName.toLowerCase() === 'script') {
             const originalSetAttribute = el.setAttribute;
             el.setAttribute = function(name, val) {
-                if (name === 'src' && AD_DOMAINS.some(d => String(val).includes(d))) return;
+                if (String(name).toLowerCase() === 'src' && isBlockedAdUrl(val)) return;
                 return originalSetAttribute.apply(this, arguments);
             };
-            Object.defineProperty(el, 'src', {
-                set(url) {
-                    if (AD_DOMAINS.some(d => String(url).includes(d))) return;
-                    el.setAttribute('src', url);
-                },
-                get() {
-                    return el.getAttribute('src') || '';
-                },
-                configurable: true
-            });
+            if (nativeScriptSrcDesc && nativeScriptSrcDesc.set && nativeScriptSrcDesc.get) {
+                Object.defineProperty(el, 'src', {
+                    set(url) {
+                        if (isBlockedAdUrl(url)) return;
+                        nativeScriptSrcDesc.set.call(this, url);
+                    },
+                    get() {
+                        return nativeScriptSrcDesc.get.call(this);
+                    },
+                    configurable: true
+                });
+            }
         }
         return el;
     };
 
-    // --- 2. SAFE TIMER ACCELERATOR (780ms ticks + server responseStart sync) ---
+    // --- 2. SAFE TIMER ACCELERATOR ---
     const originalSetInterval = window.setInterval;
     window.setInterval = function(callback, delay, ...args) {
-        if (delay === 1000 || (delay >= 900 && delay <= 1100)) {
-            delay = 780;
+        if (typeof delay === 'number' && delay >= 900 && delay <= 1100) {
+            delay = CONFIG.TIMER_TICK_MS;
         }
-        return originalSetInterval(callback, delay, ...args);
+        return originalSetInterval.call(window, callback, delay, ...args);
     };
 
-    // --- 3. CLICK-THROUGH SHIELD & INITIAL TIMER CAPTURE ---
-    let initialTimerSeconds = null;
-
+    // --- 3. CLICK-THROUGH SHIELD ---
     const clickjackShield = document.createElement('style');
     clickjackShield.id = 'anti-clickjack-shield';
     clickjackShield.textContent = `
@@ -120,27 +133,38 @@
         if (!document.getElementById('anti-clickjack-shield')) {
             (document.head || document.documentElement).appendChild(clickjackShield);
         }
-        // Capture exact starting timer value as soon as HTML parses #timer
-        if (initialTimerSeconds === null) {
-            const tEl = document.getElementById('timer');
-            if (tEl) {
-                const parsed = parseInt(tEl.textContent.trim(), 10);
-                if (!Number.isNaN(parsed) && parsed > 0) {
-                    initialTimerSeconds = parsed;
-                }
-            }
-        }
     });
     domObserver.observe(document.documentElement, { childList: true, subtree: true });
 
     // --- 4. ANTI-SLEEP / BACKGROUND EXECUTION ---
     try {
+        const nativeHiddenDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden') ||
+                                 Object.getOwnPropertyDescriptor(document, 'hidden');
+        const isActuallyHidden = () => nativeHiddenDesc && nativeHiddenDesc.get ? nativeHiddenDesc.get.call(document) : false;
+
         Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });
         Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true });
         Object.defineProperty(document, 'webkitVisibilityState', { get: () => 'visible', configurable: true });
+        document.hasFocus = () => true;
+
         window.addEventListener('visibilitychange', e => e.stopImmediatePropagation(), true);
         window.addEventListener('webkitvisibilitychange', e => e.stopImmediatePropagation(), true);
         window.addEventListener('blur', e => e.stopImmediatePropagation(), true);
+        window.addEventListener('pagehide', e => e.stopImmediatePropagation(), true);
+
+        // Keep requestAnimationFrame running when tab is in the background
+        const nativeRAF = window.requestAnimationFrame;
+        const nativeCAF = window.cancelAnimationFrame;
+        window.requestAnimationFrame = function(callback) {
+            if (isActuallyHidden()) {
+                return window.setTimeout(() => callback(performance.now()), 16);
+            }
+            return nativeRAF.call(window, callback);
+        };
+        window.cancelAnimationFrame = function(id) {
+            window.clearTimeout(id);
+            return nativeCAF.call(window, id);
+        };
     } catch (e) {}
 
     // --- 5. ANTI-POPUP DEFUSERS & EMBEDDED URL DECODER ---
@@ -166,8 +190,14 @@
         }
     } catch (e) {}
 
-    // --- 6. STATUS HUD & TAB TITLE COMPONENT (Original v1.1.0 Design) ---
+    // --- 6. STATUS HUD & TAB TITLE COMPONENT ---
+    let lastHudMsg = '';
+    let lastTabMsg = '';
+    let lastDotColor = '';
+
     function setTabTitle(statusBadge) {
+        if (statusBadge === lastTabMsg) return;
+        lastTabMsg = statusBadge;
         document.title = `${statusBadge} • Auto Bypass | Cuty`;
     }
 
@@ -209,123 +239,257 @@
 
     function updateHUD(hudMsg, shortTabMsg, color) {
         createHUD();
-        const txt = document.getElementById('cuty-text');
-        const dot = document.getElementById('cuty-dot');
-        if (txt) txt.textContent = hudMsg;
-        if (dot && color) {
-            dot.style.background = color;
-            dot.style.boxShadow = `0 0 10px ${color}`;
+        if (hudMsg !== lastHudMsg) {
+            lastHudMsg = hudMsg;
+            const txt = document.getElementById('cuty-text');
+            if (txt) txt.textContent = hudMsg;
+        }
+        if (color && color !== lastDotColor) {
+            lastDotColor = color;
+            const dot = document.getElementById('cuty-dot');
+            if (dot) {
+                dot.style.background = color;
+                dot.style.boxShadow = `0 0 10px ${color}`;
+            }
         }
         if (shortTabMsg) setTabTitle(shortTabMsg);
     }
 
-    function getElapsedSinceServerResponse() {
-        const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-        const responseStart = (nav && nav.responseStart > 0) ? nav.responseStart : 0;
-        return performance.now() - responseStart;
+    // --- 7. RESILIENT DOM & STATE HELPERS ---
+    const LOCKED_LADDER_STATES = new Set(['counting', 'waiting', 'holding', 'locked', 'busy']);
+
+    function isShortlinkHost() {
+        const host = window.location.hostname.toLowerCase();
+        return host.includes('cuty.io') || host.includes('cuttty.com');
     }
 
-    // --- 7. AUTOMATION ENGINE ---
-    document.addEventListener('DOMContentLoaded', () => {
-        createHUD();
-        let lastActionTime = 0;
+    function findShortlinkContext() {
+        const forms = Array.from(document.querySelectorAll(
+            'form#free-submit-form, form#submit-form, [data-ladder-target] form, [data-ladder] form.submit-form, .link-container form'
+        )).filter(form => !form.closest('.premium-option'));
+
+        for (const form of forms) {
+            const btn = form.querySelector(
+                'button[data-ladder-release], button#submit-button, button[data-ref], button[type="submit"], input[type="submit"]'
+            );
+            if (btn) {
+                const container = form.closest('[data-ladder], .link-container') || form.parentElement;
+                return { container, form, btn };
+            }
+        }
+        return null;
+    }
+
+    function isButtonBusy(btn) {
+        return btn.getAttribute('aria-busy') === 'true' ||
+               btn.hasAttribute('data-busy-by');
+    }
+
+    function isButtonUnlocked(btn, container) {
+        if (!btn || !btn.isConnected) return false;
+        if (btn.disabled || btn.hasAttribute('disabled')) return false;
+        if (btn.getAttribute('aria-disabled') === 'true') return false;
+        if (isButtonBusy(btn)) return false;
+        if (btn.hasAttribute('data-held-by')) return false;
+
+        if (container) {
+            const ladderState = (container.getAttribute('data-ladder-state') || '').trim().toLowerCase();
+            if (ladderState && LOCKED_LADDER_STATES.has(ladderState)) {
+                return false;
+            }
+        }
+
+        // Legacy fallback only if site stops using data-ladder-release entirely
+        if (!btn.hasAttribute('data-ladder-release')) {
+            const visibleText = (btn.innerText || '').trim().toLowerCase();
+            if (visibleText && visibleText.includes('please wait')) return false;
+        }
+
+        return true;
+    }
+
+    function getRemainingSeconds(container) {
+        const scope = container || document;
+        const timerEl = scope.querySelector('#timer') || document.getElementById('timer');
+        if (timerEl) {
+            const match = timerEl.textContent.trim().match(/\d+/);
+            if (match) return parseInt(match[0], 10);
+        }
+
+        const countdownEl = scope.querySelector('#countdown, .countdown') || document.getElementById('countdown');
+        if (countdownEl) {
+            const match = countdownEl.textContent.trim().match(/\d+/);
+            if (match) return parseInt(match[0], 10);
+        }
+
+        return null;
+    }
+
+    function detectTurnstile(form, container) {
+        const scope = form || container || document;
+        const widget = scope.querySelector('.cf-turnstile, #turnstile-container, [data-captcha]') ||
+                       document.getElementById('turnstile-container');
+        const tokenInput = scope.querySelector('[name="cf-turnstile-response"]') ||
+                           document.querySelector('[name="cf-turnstile-response"]');
+        const isCaptchaRef = form && Boolean(form.querySelector('button[data-ref="captcha"]'));
+
+        if (!widget && !tokenInput && !isCaptchaRef) return null;
+
+        const tokenVal = tokenInput ? tokenInput.value.trim() : '';
+        const captchaState = widget ? (widget.getAttribute('data-captcha') || '').trim().toLowerCase() : '';
+        const isSolved = Boolean(tokenVal) || captchaState === 'solved';
+
+        return { widget, tokenVal, captchaState, isSolved };
+    }
+
+    function isCountdownStep(form, container, btn) {
+        if (btn && btn.getAttribute('data-ref') === 'show') return true;
+        if (form && (form.id === 'submit-form' || form.querySelector('input[name="pass"]'))) return true;
+        if (container && (container.hasAttribute('data-countdown') || container.querySelector('#countdown, #timer'))) return true;
+        return false;
+    }
+
+    function attemptClick(btn, now) {
+        const attempts = parseInt(btn.dataset.bypassAttempts || '0', 10);
+        const lastClick = parseInt(btn.dataset.bypassLastClick || '0', 10);
+
+        if (attempts >= CONFIG.MAX_CLICK_ATTEMPTS) return 'maxed';
+        if (lastClick && (now - lastClick < CONFIG.RETRY_COOLDOWN_MS)) return 'cooldown';
+
+        btn.dataset.bypassAttempts = String(attempts + 1);
+        btn.dataset.bypassLastClick = String(now);
+        btn.click();
+        return 'clicked';
+    }
+
+    // --- 8. AUTOMATION ENGINE ---
+    function startEngine() {
         let turnstileStartTime = null;
-        let step3ReadyTime = null;
+        let step3UnlockedAt = null;
+        let lastStepBtn = null;
 
         const loop = originalSetInterval(() => {
-            createHUD();
-
-            if (!window.location.hostname.includes('cuty.io') && !window.location.hostname.includes('cuttty.com')) {
+            if (!isShortlinkHost()) {
                 clearInterval(loop);
-                updateHUD("Target Reached!", "✅ Done!", "#22c55e");
+                if (document.getElementById('cuty-bypass-badge')) {
+                    updateHUD("Target Reached!", "✅ Done!", "#22c55e");
+                }
                 return;
             }
 
+            const ctx = findShortlinkContext();
+            if (!ctx) return; // Stay silent on non-shortlink pages (home, login, dashboard, etc.)
+
+            const { container, form, btn } = ctx;
             const now = Date.now();
 
-            // STEP 1: Initial "Continue with Ads"
-            const step1Btn = document.querySelector('form#free-submit-form button[data-ref="first"]');
-            if (step1Btn && !step1Btn.dataset.triggered) {
-                step1Btn.dataset.triggered = 'true';
-                updateHUD("Bypassing Initial Step...", "⚡ Step 1", "#38bdf8");
-                step1Btn.click();
-                lastActionTime = now;
+            // Reset per-step state if DOM replaced the button
+            if (btn !== lastStepBtn) {
+                lastStepBtn = btn;
+                turnstileStartTime = null;
+                step3UnlockedAt = null;
+            }
+
+            const turnstile = detectTurnstile(form, container);
+            const hasCountdown = isCountdownStep(form, container, btn);
+            const unlocked = isButtonUnlocked(btn, container);
+            const busy = isButtonBusy(btn);
+            const alreadyClicked = parseInt(btn.dataset.bypassAttempts || '0', 10) > 0;
+
+            // If we already clicked and the site is actively submitting/loading, let it finish cleanly
+            if (alreadyClicked && (busy || !unlocked)) {
+                if (hasCountdown) {
+                    updateHUD("Redirecting to link...", "🚀 Redirecting", "#22c55e");
+                } else if (turnstile) {
+                    updateHUD("Verifying Turnstile...", "⚡ Verifying", "#22c55e");
+                } else {
+                    updateHUD("Proceeding to next step...", "⚡ Loading", "#38bdf8");
+                }
                 return;
             }
 
-            // STEP 2: Cloudflare Turnstile Verification
-            const step2Btn = document.querySelector('form#free-submit-form button[data-ref="captcha"]');
-            const cfTokenInput = document.querySelector('[name="cf-turnstile-response"]');
-
-            if (step2Btn) {
+            // STEP: CLOUDFLARE TURNSTILE (handles Captcha step, and even merged Captcha+Countdown steps)
+            if (turnstile) {
                 if (!turnstileStartTime) turnstileStartTime = now;
-                const tokenVal = cfTokenInput ? cfTokenInput.value.trim() : '';
 
-                if (tokenVal && !step2Btn.dataset.triggered) {
-                    step2Btn.dataset.triggered = 'true';
-                    updateHUD("Turnstile Solved! Proceeding...", "⚡ Verifying", "#22c55e");
-                    step2Btn.click();
-                    lastActionTime = now;
-                    return;
-                } else if (!tokenVal) {
+                if (!turnstile.isSolved) {
                     const elapsed = now - turnstileStartTime;
-                    if (elapsed > 7500) {
+                    if (elapsed > CONFIG.TURNSTILE_ALERT_MS) {
                         updateHUD("Please click the Captcha manually!", "⚠️ Solve Captcha", "#ef4444");
-                        const turnstileBox = document.getElementById('turnstile-container') || document.querySelector('.cf-turnstile');
-                        if (turnstileBox && !turnstileBox.dataset.scrolled) {
-                            turnstileBox.dataset.scrolled = 'true';
-                            turnstileBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        if (turnstile.widget && !turnstile.widget.dataset.scrolled) {
+                            turnstile.widget.dataset.scrolled = 'true';
+                            turnstile.widget.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         }
                     } else {
                         updateHUD("Waiting for Cloudflare Turnstile...", "🛡️ Captcha", "#f59e0b");
                     }
                     return;
                 }
+
+                // Turnstile is solved — wait for site's hold.js/ladder to actually unlock the button
+                if (!unlocked) {
+                    updateHUD("Turnstile Solved! Unlocking...", "⚡ Unlocking", "#38bdf8");
+                    return;
+                }
+
+                const res = attemptClick(btn, now);
+                if (res === 'clicked') {
+                    updateHUD("Turnstile Solved! Proceeding...", "⚡ Verifying", "#22c55e");
+                } else if (res === 'maxed') {
+                    updateHUD("Please click the button manually!", "⚠️ Click Button", "#ef4444");
+                }
+                return;
             }
 
-            if (now - lastActionTime < 500) return;
+            // STEP: COUNTDOWN & FINAL REDIRECT
+            if (hasCountdown) {
+                const remaining = getRemainingSeconds(container);
 
-            // STEP 3: Server-Synced Countdown & Final Redirect
-            const step3Btn = document.querySelector('form#submit-form button[data-ref="show"]');
-            const timerSpan = document.getElementById('timer');
+                if (unlocked && (remaining === null || remaining === 0)) {
+                    if (!step3UnlockedAt) step3UnlockedAt = now;
 
-            if (step3Btn) {
-                const btnText = step3Btn.textContent.trim().toLowerCase();
-                const isReady = !step3Btn.disabled &&
-                                !step3Btn.hasAttribute('disabled') &&
-                                !btnText.includes('wait') &&
-                                (btnText.includes('go') || btnText.includes('->'));
-
-                if (isReady && !step3Btn.dataset.triggered) {
-                    if (!step3ReadyTime) step3ReadyTime = now;
-
-                    // Ensure server Unix timestamp validation window (N - 1s + 300ms clock skew margin) is met
-                    const elapsedFromServer = getElapsedSinceServerResponse();
-                    const requiredServerMs = initialTimerSeconds
-                        ? Math.max((initialTimerSeconds - 1) * 1000 + 300, initialTimerSeconds * 820)
-                        : 0;
-                    const fallbackReadyPassed = initialTimerSeconds ? true : (now - step3ReadyTime >= 350);
-
-                    if (elapsedFromServer >= requiredServerMs && fallbackReadyPassed) {
-                        step3Btn.dataset.triggered = 'true';
-                        clearInterval(loop);
-                        updateHUD("Clicking 'Go'...", "🚀 Redirecting", "#22c55e");
-                        step3Btn.click();
+                    if (now - step3UnlockedAt >= CONFIG.STEP3_SETTLE_MS) {
+                        const res = attemptClick(btn, now);
+                        if (res === 'clicked') {
+                            updateHUD("Clicking 'Go'...", "🚀 Redirecting", "#22c55e");
+                        } else if (res === 'maxed') {
+                            updateHUD("Please click 'Go' manually!", "⚠️ Click Go", "#ef4444");
+                        }
                     } else {
                         updateHUD("Unlocking link...", "⚡ Unlocking", "#38bdf8");
                     }
                     return;
                 }
 
-                if (timerSpan) {
-                    const seconds = timerSpan.textContent.trim().replace(/\D+/g, '');
-                    if (seconds && seconds !== '0') {
-                        updateHUD(`Waiting for timer: ${seconds}s`, `⏳ ${seconds}s`, "#f59e0b");
-                    } else if (seconds === '0') {
-                        updateHUD("Unlocking link...", "⚡ Unlocking", "#38bdf8");
-                    }
+                // Reset settle timer if countdown is still running
+                step3UnlockedAt = null;
+
+                if (remaining !== null && remaining > 0) {
+                    updateHUD(`Waiting for timer: ${remaining}s`, `⏳ ${remaining}s`, "#f59e0b");
+                } else {
+                    updateHUD("Unlocking link...", "⚡ Unlocking", "#38bdf8");
                 }
+                return;
+            }
+
+            // STEP: INITIAL "CONTINUE WITH ADS"
+            if (!unlocked) {
+                updateHUD("Preparing Step 1...", "⚡ Step 1", "#38bdf8");
+                return;
+            }
+
+            const res = attemptClick(btn, now);
+            if (res === 'clicked') {
+                updateHUD("Bypassing Initial Step...", "⚡ Step 1", "#38bdf8");
+            } else if (res === 'maxed') {
+                updateHUD("Please click 'Continue' manually!", "⚠️ Click Continue", "#ef4444");
             }
         }, 150);
-    });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startEngine, { once: true });
+    } else {
+        startEngine();
+    }
 })();
