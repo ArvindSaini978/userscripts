@@ -8,8 +8,6 @@ A precision-timed automated bypass for `cuty.io` and `cuttty.com`. It safely nav
 
 ---
 
----
-
 ### Features
 
 - **Calibrated Acceleration:** Uses 750ms ticks (~6.0s total) to bypass the countdown safely without triggering Cuty's strict server-side resets.
